@@ -1,6 +1,4 @@
 //! The main code.
-use std::time::{Duration, Instant};
-
 use ftc::{
     ftc,
     hardware::{Direction, RunMode, config::config},
@@ -21,7 +19,7 @@ config! {
     static RIGHT_REAR = CTRL_HUB/Motor.GoBilda5204(3);
 
     static PINPOINT = CTRL_HUB/I2C.GoBildaPinpoint(1);
-    static SPINNER = CTRL_HUB/CRServo(0);
+    static SPINNER = CTRL_HUB/CRServo(5);
 
     static PICKUP = EXP_HUB/Motor.GoBilda5204(0);
 }
@@ -97,7 +95,7 @@ impl Drive {
 pub fn auto(ftc: &ftc::FtcContext) {
     let pedro = ftc.pedro_with_constants(
         "org/firstinspires/ftc/teamcode/pedro/Constants7000",
-        Pose::new_degrees(0.0, 0.0, 0.0),
+        Pose::new_degrees(0.0, 0.0, 0.0), // x, y, heading
     );
 
     let path = pedro.line(pedro.pose(), Pose::new_degrees(0.0, 12.0, 0.0));
@@ -180,10 +178,10 @@ pub fn teleop(ftc: &ftc::FtcContext) {
         // motors.arcade_drive(forward, turn, strafe);
         pedro.manual(forward, strafe, turn);
 
-        // right trigger runs the intake; holding right bumper runs it in reverse at full power
+        // right trigger runs the intake; holding right bumper runs it in reverse
         let pickup_power: f64 = if gamepad1.y() { -1.0 } else { 1.0 } * gamepad1.right_trigger();
-        telemetry.add_data("Pickup", pickup_power);
 
+        telemetry.add_data("Pickup", pickup_power);
         pickup.set_power(pickup_power);
 
         // A toggles the spinner forward on/off
