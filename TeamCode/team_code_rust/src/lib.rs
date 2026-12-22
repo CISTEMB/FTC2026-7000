@@ -19,9 +19,12 @@ config! {
     static RIGHT_REAR = CTRL_HUB/Motor.GoBilda5204(3);
 
     static PINPOINT = CTRL_HUB/I2C.GoBildaPinpoint(1);
-    static SPINNER = CTRL_HUB/CRServo(5);
 
+    static SPINNER = EXP_HUB/Motor.GoBilda5204(1);
     static PICKUP = EXP_HUB/Motor.GoBilda5204(0);
+    static SHOOTER = EXP_HUB/Motor.GoBilda5204(2);
+
+    static LIMELIGHT = CTRL_HUB/Limelight3A("192.0.0.126");
 }
 
 /// Driving subsystem.
@@ -142,8 +145,13 @@ pub fn teleop(ftc: &ftc::FtcContext) {
     let pickup = hardware.get(PICKUP);
     pickup.set_direction(Direction::Reverse);
 
-    //spinner is the servo that sits under the tray and moves the pollen closer to the launcher
+    let shooter = hardware.get(SHOOTER);
+    shooter.set_direction(Direction::Reverse);
+
+    //spinner is the motor that sits under the tray and moves the pollen closer to the launcher
     let spinner = hardware.get(SPINNER);
+
+    let limelight = hardware.get(LIMELIGHT).set_poll_rate(150).build();
 
     telemetry.add_data("Status", "Initialized");
     telemetry.update();
@@ -159,6 +167,8 @@ pub fn teleop(ftc: &ftc::FtcContext) {
 
     while ftc.running() {
         telemetry.add_data("Status", "Running");
+
+        telemetry.add_data("Limelight connection status", limelight.connection_info());
 
         let (mut forward, turn, mut strafe) = (
             -gamepad1.left_stick_y(),
@@ -179,18 +189,23 @@ pub fn teleop(ftc: &ftc::FtcContext) {
         pedro.manual(forward, strafe, turn);
 
         // right trigger runs the intake; holding right bumper runs it in reverse
-        let pickup_power: f64 = if gamepad1.y() { -1.0 } else { 1.0 } * gamepad1.right_trigger();
+        let pickup_power = if gamepad1.y() { -1.0 } else { 1.0 } * gamepad1.right_trigger();
 
         telemetry.add_data("Pickup", pickup_power);
         pickup.set_power(pickup_power);
 
+        let shooter_power = gamepad1.left_trigger();
+
+        telemetry.add_data("Shooter", shooter_power);
+        shooter.set_power(shooter_power);
+
         // A toggles the spinner forward on/off
         if gamepad1.a_just_pressed() {
-            spinner_power = if spinner_power > 0.0 { 0.0 } else { -1.0 };
+            spinner_power = if spinner_power > 0.0 { 0.0 } else { -0.5 };
         }
         // B toggles the spinner in reverse on/off
         if gamepad1.b_just_pressed() {
-            spinner_power = if spinner_power < 0.0 { 0.0 } else { 1.0 };
+            spinner_power = if spinner_power < 0.0 { 0.0 } else { 0.5 };
         }
 
         if gamepad1.a() && gamepad1.b() {
