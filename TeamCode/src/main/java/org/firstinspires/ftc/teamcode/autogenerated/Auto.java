@@ -8,7 +8,7 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import dev.frozenmilk.sinister.loading.Pinned;
 
-@Autonomous(name = "Autonomous")
+@Autonomous(name = "Autonomous", group = "001-Main")
 
 @Pinned
 public class Auto extends LinearOpMode {

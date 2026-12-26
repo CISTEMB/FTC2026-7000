@@ -2,6 +2,7 @@
 <Robot type="FirstInspires-FTC">
     <LynxUsbDevice name="Control Hub Portal" serialNumber="(embedded)" parentModuleAddress="173">
         <LynxModule name="Control Hub" port="173">
+            <LynxEmbeddedIMU name="imu" port="0" bus="0" />
             <goBILDA5202SeriesMotor name="LEFT_FRONT" port="0" />
             <goBILDA5202SeriesMotor name="RIGHT_FRONT" port="1" />
             <goBILDA5202SeriesMotor name="LEFT_REAR" port="2" />

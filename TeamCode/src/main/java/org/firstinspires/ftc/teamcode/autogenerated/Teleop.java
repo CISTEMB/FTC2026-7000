@@ -8,7 +8,7 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import dev.frozenmilk.sinister.loading.Pinned;
 
-@TeleOp(name = "Teleop")
+@TeleOp(name = "Teleop", group = "001-Main")
 
 @Pinned
 public class Teleop extends LinearOpMode {

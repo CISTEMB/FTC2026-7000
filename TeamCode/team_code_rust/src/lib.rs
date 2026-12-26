@@ -1,9 +1,7 @@
+#![feature(try_blocks)]
 //! The main code.
 use ftc::{
-    ftc,
-    hardware::{Direction, RunMode, config::config},
-    pedro::Pose,
-    prelude::*,
+    ftc, glam::dvec3, hardware::{Direction, RunMode, config::config, limelight::{RunningLimelight3A, results::LLResult}}, pedro::{Pedro, Pose}, prelude::*,
 };
 
 // pub mod pinpoint;
@@ -12,12 +10,13 @@ config! {
     CONFIG_NAME = "ftc2026_7000";
     HAS_EXP_HUB = true;
 
-    // static IMU = CTRL_HUB/EmbeddedIMU;
+    static IMU = CTRL_HUB/EmbeddedIMU;
     static LEFT_FRONT = CTRL_HUB/Motor.GoBilda5204(0);
     static RIGHT_FRONT = CTRL_HUB/Motor.GoBilda5204(1);
     static LEFT_REAR = CTRL_HUB/Motor.GoBilda5204(2);
     static RIGHT_REAR = CTRL_HUB/Motor.GoBilda5204(3);
 
+    /// Must be kept in even though we don't directly use it as Pedro uses it
     static PINPOINT = CTRL_HUB/I2C.GoBildaPinpoint(1);
 
     static SPINNER = EXP_HUB/Motor.GoBilda5204(1);
@@ -27,74 +26,86 @@ config! {
     static LIMELIGHT = CTRL_HUB/Limelight3A("192.0.0.126");
 }
 
-/// Driving subsystem.
-#[derive(Debug)]
-#[allow(clippy::missing_docs_in_private_items)]
-pub struct Drive {
-    left_front: DcMotor,
-    right_front: DcMotor,
-    left_rear: DcMotor,
-    right_rear: DcMotor,
-    /// Whether we're currently in fast mode.
-    pub fast: bool,
+/// The current state of one of the hives.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum HiveState {
+    /// The audience side is up.
+    Up,
+    /// The hive is currently flipping.
+    Trans,
+    /// The audience side is down.
+    Down,
+    /// We can't see the april tags.
+    Unknown,
 }
 
-impl Drive {
-    /// Get a [`Drive`] with the default names and rotations.
-    #[must_use]
-    pub fn with_default_names(hardware: &Hardware) -> Self {
-        let out = Drive {
-            left_front: hardware.get(LEFT_FRONT),
-            right_front: hardware.get(RIGHT_FRONT),
-            left_rear: hardware.get(LEFT_REAR),
-            right_rear: hardware.get(RIGHT_REAR),
-            fast: false,
-        };
-        out.set_direction(Direction::Forward);
-        out
-    }
-    /// Set the direction of the motors, inverting the right motors as needed.
-    pub fn set_direction(&self, dir: Direction) {
-        self.left_front.set_direction(-dir);
-        self.left_rear.set_direction(-dir);
-        self.right_front.set_direction(dir);
-        self.right_rear.set_direction(dir);
-    }
-    /// Set the [`RunMode`] of all of the motors.
-    pub fn set_mode(&self, mode: RunMode) {
-        for motor in [
-            &self.left_front,
-            &self.right_front,
-            &self.left_rear,
-            &self.right_rear,
-        ] {
-            motor.set_mode(mode);
-        }
-    }
-    /// Arcade drive. Pass in values from the gamepad.
-    pub fn arcade_drive(&self, forward: f64, turn: f64, strafe: f64) {
-        let turn = turn * 0.75;
-        let forward = -forward;
+/// An alliance.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Alliance {
+    /// Red
+    Red,
+    /// Blue
+    Blue,
+}
 
-        // Calculate speed for each motor
-        let left_front = forward + turn + strafe;
-        let right_front = forward - turn - strafe;
-        let left_rear = forward + turn - strafe;
-        let right_rear = forward - turn + strafe;
+/// Info we need to automatically shoot.
+#[derive(Clone, Debug)]
+pub struct ShootingInfo {
+    /// Alliance of this info.
+    pub alliance: Alliance,
+    /// Current state of the hive.
+    pub hive: HiveState,
+    /// Current position to shoot at for the hive. None if we're on the wrong side or cannot see the hive's april tags.
+    pub shoot_pos: Option<Pose3D>,
+}
 
-        self.set_mode(RunMode::RunWithoutEncoder);
+impl ShootingInfo {
+    // pub fn read(limelight: &RunningLimelight3A, pedro: &Pedro, alliance: Alliance) -> Self {
+    //     let info = try {
+    //         let offset = match alliance {
+    //             Alliance::Red => 0,
+    //             Alliance::Blue => 4,
+    //         };
 
-        let multiple = if self.fast { 2.0 } else { 1.0 };
+    //         let a = try {
+    //             limelight.switch_pipeline(0 + offset); // audience #1
+    //             let a1 = limelight.result()?;
+    //             limelight.switch_pipeline(1 + offset); // audience #2
+    //             let a2 = limelight.result()?;
 
-        self.left_front.set_power(left_front * multiple);
-        self.right_front.set_power(right_front * multiple);
-        self.left_rear.set_power(left_rear * multiple);
-        self.right_rear.set_power(right_rear * multiple);
-    }
+    //             a1.botpose_mt2.average(&a2.botpose_mt2)
+    //         };
+
+    //         let b = try {
+    //             limelight.switch_pipeline(2 + offset); // far side #1
+    //             let b1 = limelight.result()?;
+    //             limelight.switch_pipeline(3 + offset); // far side #2
+    //             let b2 = limelight.result()?;
+
+    //             b1.botpose_mt2.average(&b2.botpose_mt2)
+    //         };
+
+    //         let loc = pedro.pose().pos;
+    //         let loc = dvec3(loc.x, loc.y, 0.0);
+
+    //         if let Some(a) = a {
+    //             let angle = limelight.orie
+    //         }
+    //     };
+    //     if let Some(info) = info {
+    //         info
+    //     } else {
+    //         Self {
+    //             alliance,
+    //             hive: HiveState::Unknown,
+    //             shoot_pos: None,
+    //         }
+    //     }
+    // }
 }
 
 /// Base autonomous
-#[ftc(name = "Autonomous", linear, auto, config = FTC2026_7000)]
+#[ftc(name = "Autonomous", group = "001-Main", linear, auto, config = FTC2026_7000)]
 pub fn auto(ftc: &ftc::FtcContext) {
     let pedro = ftc.pedro_with_constants(
         "org/firstinspires/ftc/teamcode/pedro/Constants7000",
@@ -130,7 +141,7 @@ pub fn auto(ftc: &ftc::FtcContext) {
 }
 
 /// Base teleop
-#[ftc(name = "Teleop", linear, teleop, config = FTC2026_7000)]
+#[ftc(name = "Teleop", group = "001-Main", linear, teleop, config = FTC2026_7000)]
 pub fn teleop(ftc: &ftc::FtcContext) {
     let hardware = ftc.hardware();
     let telemetry = ftc.telemetry();
@@ -151,28 +162,56 @@ pub fn teleop(ftc: &ftc::FtcContext) {
     //spinner is the motor that sits under the tray and moves the pollen closer to the launcher
     let spinner = hardware.get(SPINNER);
 
+    let imu = hardware.get(IMU);
+
     let limelight = hardware.get(LIMELIGHT).set_poll_rate(150).build();
-
-    telemetry.add_data("Status", "Initialized");
-    telemetry.update();
-
-    ftc.wait_for_start();
 
     // you can store it here, or just call the method directly in the body; storing it once is
     // slightly more efficient
     let gamepad1 = ftc.gamepad1();
 
+    let mut alliance = None;
+
+    while ftc.current_stage() == OpModeStage::Init {
+        if gamepad1.x() {
+            alliance = Some(Alliance::Blue);
+        } else if gamepad1.b() {
+            alliance = Some(Alliance::Red);
+        }
+        telemetry.add_data("Status", "Initialized");
+        telemetry.add_data(
+            "Alliance",
+            match alliance {
+                None => "Unknown",
+                Some(Alliance::Red) => "Red",
+                Some(Alliance::Blue) => "Blue",
+            },
+        );
+        telemetry.update();
+    }
+
+    if ftc.current_stage() == OpModeStage::Stop {
+        return;
+    }
+
     // spinner speed is remembered between loops; starts stopped
     let mut spinner_power: f64 = 0.0;
-
-    // X cycles the pickup motor through fixed test powers: off -> 50% -> 60% -> ... -> 100% -> off
-    const TEST_POWERS: [f64; 11] = [0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1.0];
-    let mut test_power_index: Option<usize> = None;
 
     while ftc.running() {
         telemetry.add_data("Status", "Running");
 
+        telemetry.add_data(
+            "Alliance",
+            match alliance {
+                None => "Unknown",
+                Some(Alliance::Red) => "Red",
+                Some(Alliance::Blue) => "Blue",
+            },
+        );
+
         telemetry.add_data("Limelight connection status", limelight.connection_info());
+
+        limelight.update_robot_orientation(imu.angles().yaw(AngleUnit::Degree));
 
         let (mut forward, turn, mut strafe) = (
             -gamepad1.left_stick_y(),
@@ -193,20 +232,7 @@ pub fn teleop(ftc: &ftc::FtcContext) {
         pedro.manual(forward, strafe, turn);
 
         // right trigger runs the intake; holding right bumper runs it in reverse
-        let mut pickup_power: f64 = if gamepad1.y() { -1.0 } else { 1.0 } * gamepad1.right_trigger();
-
-        if gamepad1.x_just_pressed() {
-            test_power_index = match test_power_index {
-                None => Some(0),
-                Some(i) if i + 1 < TEST_POWERS.len() => Some(i + 1),
-                Some(_) => None,
-            };
-        }
-
-        // while a test power is selected it overrides the trigger
-        if let Some(i) = test_power_index {
-            pickup_power = TEST_POWERS[i];
-        }
+        let pickup_power: f64 = if gamepad1.y() { -1.0 } else { 1.0 } * gamepad1.right_trigger();
 
         telemetry.add_data("Pickup", pickup_power);
         pickup.set_power(pickup_power);
@@ -236,59 +262,4 @@ pub fn teleop(ftc: &ftc::FtcContext) {
     }
 }
 
-// /// State used in the iterative op mode. Essentially equivalent to adding properties to a class in
-// /// java. Has to implement Default (which can be derived in most scenarios as you see below) and
-// /// some other requirements the compiler will enforce.
-// #[derive(Default)]
-// struct IterativeState {
-//     /// Devices implement Default by returning a null object of sorts that panics
-//     /// if you use it, but comes in handy for stuff like this.
-//     motor: DcMotor,
-// }
-
-// /// Example iterative op mode.
-// #[ftc(
-//     name = "Example: My Iterative Op Mode",
-//     iterative,
-//     teleop,
-//     group = "Example",
-// )]
-// fn my_iterative_op_mode(iterative: &ftc::IterativeContext) {
-//     iterative.init(|ftc: &ftc::FtcContext, state: &mut IterativeState| {
-//         // equivalent to hardwareMap.get(DcMotor.class, "motor") in Java:
-//         state.motor = ftc.hardware().get::<DcMotor>("motor");
-//         state.motor.set_direction(ftc::hardware::Direction::Forward);
-
-//         let gamepad1 = ftc.gamepad1();
-
-//         gamepad1.on_a(
-//             move |ftc, _| {
-//                 ftc.telemetry().add_data("A", "Pressed");
-//             },
-//             PressEdge::Press,
-//         );
-//         gamepad1.on_a(
-//             move |ftc, _| {
-//                 ftc.telemetry().add_data("A", "Released");
-//             },
-//             PressEdge::Release,
-//         );
-
-//         ftc.telemetry().add_data("Status", "Initialized");
-//         ftc.telemetry().update();
-//     });
-
-//     iterative.start(|_ftc, state: &mut IterativeState| {
-//         state.motor.set_power(0.5);
-//         std::thread::sleep(Duration::from_secs_f32(2.0));
-//         state.motor.set_power(0.0);
-//     });
-
-//     iterative.stop(|ftc, _state: &mut IterativeState| {
-//         // state has to have a type, so use the state type and ignore the value.
-//         info!("Ran for {:?}!", ftc.runtime());
-//     });
-
-//     // attempting to call wait_for_start in a interative op mode will immediately return and
-//     // print a warning
-// }
+pub mod test;
