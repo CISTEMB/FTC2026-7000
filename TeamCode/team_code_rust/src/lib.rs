@@ -165,6 +165,10 @@ pub fn teleop(ftc: &ftc::FtcContext) {
     // spinner speed is remembered between loops; starts stopped
     let mut spinner_power: f64 = 0.0;
 
+    // X cycles the pickup motor through fixed test powers: off -> 50% -> 60% -> ... -> 100% -> off
+    const TEST_POWERS: [f64; 11] = [0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1.0];
+    let mut test_power_index: Option<usize> = None;
+
     while ftc.running() {
         telemetry.add_data("Status", "Running");
 
@@ -189,7 +193,20 @@ pub fn teleop(ftc: &ftc::FtcContext) {
         pedro.manual(forward, strafe, turn);
 
         // right trigger runs the intake; holding right bumper runs it in reverse
-        let pickup_power = if gamepad1.y() { -1.0 } else { 1.0 } * gamepad1.right_trigger();
+        let mut pickup_power: f64 = if gamepad1.y() { -1.0 } else { 1.0 } * gamepad1.right_trigger();
+
+        if gamepad1.x_just_pressed() {
+            test_power_index = match test_power_index {
+                None => Some(0),
+                Some(i) if i + 1 < TEST_POWERS.len() => Some(i + 1),
+                Some(_) => None,
+            };
+        }
+
+        // while a test power is selected it overrides the trigger
+        if let Some(i) = test_power_index {
+            pickup_power = TEST_POWERS[i];
+        }
 
         telemetry.add_data("Pickup", pickup_power);
         pickup.set_power(pickup_power);
