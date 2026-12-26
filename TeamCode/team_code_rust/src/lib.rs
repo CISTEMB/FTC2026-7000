@@ -61,6 +61,7 @@ pub struct ShootingInfo {
 
 impl ShootingInfo {
     /// Read the current shooting info from the limelight.
+    #[must_use]
     pub fn read(limelight: &RunningLimelight3A, alliance: Alliance) -> Self {
         let info = try {
             let offset = match alliance {
