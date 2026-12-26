@@ -60,48 +60,81 @@ pub struct ShootingInfo {
 }
 
 impl ShootingInfo {
-    // pub fn read(limelight: &RunningLimelight3A, pedro: &Pedro, alliance: Alliance) -> Self {
-    //     let info = try {
-    //         let offset = match alliance {
-    //             Alliance::Red => 0,
-    //             Alliance::Blue => 4,
-    //         };
+    /// Read the current shooting info from the limelight.
+    pub fn read(limelight: &RunningLimelight3A, alliance: Alliance) -> Self {
+        let info = try {
+            let offset = match alliance {
+                Alliance::Red => 0,
+                Alliance::Blue => 4,
+            };
 
-    //         let a = try {
-    //             limelight.switch_pipeline(0 + offset); // audience #1
-    //             let a1 = limelight.result()?;
-    //             limelight.switch_pipeline(1 + offset); // audience #2
-    //             let a2 = limelight.result()?;
+            let a = try {
+                #[allow(clippy::identity_op)]
+                limelight.switch_pipeline(0 + offset); // audience #1
+                let a1 = limelight.result()?;
+                limelight.switch_pipeline(1 + offset); // audience #2
+                let a2 = limelight.result()?;
 
-    //             a1.botpose_mt2.average(&a2.botpose_mt2)
-    //         };
+                a1.botpose_mt2.average(&a2.botpose_mt2)
+            };
 
-    //         let b = try {
-    //             limelight.switch_pipeline(2 + offset); // far side #1
-    //             let b1 = limelight.result()?;
-    //             limelight.switch_pipeline(3 + offset); // far side #2
-    //             let b2 = limelight.result()?;
+            let b = try {
+                limelight.switch_pipeline(2 + offset); // far side #1
+                let b1 = limelight.result()?;
+                limelight.switch_pipeline(3 + offset); // far side #2
+                let b2 = limelight.result()?;
 
-    //             b1.botpose_mt2.average(&b2.botpose_mt2)
-    //         };
+                b1.botpose_mt2.average(&b2.botpose_mt2)
+            };
 
-    //         let loc = pedro.pose().pos;
-    //         let loc = dvec3(loc.x, loc.y, 0.0);
-
-    //         if let Some(a) = a {
-    //             let angle = limelight.orie
-    //         }
-    //     };
-    //     if let Some(info) = info {
-    //         info
-    //     } else {
-    //         Self {
-    //             alliance,
-    //             hive: HiveState::Unknown,
-    //             shoot_pos: None,
-    //         }
-    //     }
-    // }
+            if let Some(a) = a { // alliance side
+                let hive = match a.pos.y {
+                    34.0..=38.0 => HiveState::Down,
+                    38.0..47.0 => HiveState::Trans,
+                    47.0..=52.0 => HiveState::Up,
+                    _ => HiveState::Unknown,
+                };
+                let shoot_pos = if hive == HiveState::Up {
+                    Some(a)
+                } else {
+                    None
+                };
+                Self {
+                    alliance,
+                    hive,
+                    shoot_pos,
+                }
+            } else if let Some(b) = b {
+                let hive = match b.pos.y { // swap the order of up and down since this is the far side
+                    34.0..=38.0 => HiveState::Up,
+                    38.0..47.0 => HiveState::Trans,
+                    47.0..=52.0 => HiveState::Down,
+                    _ => HiveState::Unknown,
+                };
+                let shoot_pos = if hive == HiveState::Down {
+                    Some(b)
+                } else {
+                    None
+                };
+                Self {
+                    alliance,
+                    hive,
+                    shoot_pos,
+                }
+            } else {
+                None?
+            }
+        };
+        if let Some(info) = info {
+            info
+        } else {
+            Self {
+                alliance,
+                hive: HiveState::Unknown,
+                shoot_pos: None,
+            }
+        }
+    }
 }
 
 /// Base autonomous
