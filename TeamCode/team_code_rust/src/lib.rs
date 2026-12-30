@@ -23,7 +23,7 @@ config! {
     static PICKUP = EXP_HUB/Motor.GoBilda5204(0);
     static SHOOTER = EXP_HUB/Motor.GoBilda5204(2);
 
-    static LIMELIGHT = CTRL_HUB/Limelight3A("192.0.0.126");
+    static LIMELIGHT = CTRL_HUB/Limelight3A("172.29.0.1");
 }
 
 /// The current state of one of the hives.
