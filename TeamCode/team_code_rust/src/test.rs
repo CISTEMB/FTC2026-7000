@@ -39,13 +39,11 @@ pub fn pickup_motor(ftc: &ftc::FtcContext) {
         let mut pickup_power: f64 = 0.0;
 
         if gamepad1.x_just_pressed() {
-            test_power_index = test_power_index.and_then(|i| {
-                if i + 1 >= TEST_POWERS.len() {
-                    None
-                } else {
-                    Some(i + 1)
-                }
-            });
+            test_power_index = match test_power_index {
+                None => Some(0),                                      // off -> first speed
+                Some(i) if i + 1 < TEST_POWERS.len() => Some(i + 1),  // next speed
+                Some(_) => None,                                      // past 100% -> off
+            };
         }
 
         // while a test power is selected it overrides the trigger
