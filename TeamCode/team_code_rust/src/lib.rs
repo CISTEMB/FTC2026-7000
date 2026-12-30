@@ -1,7 +1,15 @@
 #![feature(try_blocks)]
 //! The main code.
 use ftc::{
-    ftc, glam::dvec3, hardware::{Direction, RunMode, config::config, limelight::{RunningLimelight3A, results::LLResult}}, pedro::{Pedro, Pose}, prelude::*,
+    ftc,
+    glam::dvec3,
+    hardware::{
+        Direction, RunMode,
+        config::config,
+        limelight::{RunningLimelight3A, results::LLResult},
+    },
+    pedro::{Pedro, Pose},
+    prelude::*,
 };
 
 // pub mod pinpoint;
@@ -15,6 +23,8 @@ config! {
     static RIGHT_FRONT = CTRL_HUB/Motor.GoBilda5204(1);
     static LEFT_REAR = CTRL_HUB/Motor.GoBilda5204(2);
     static RIGHT_REAR = CTRL_HUB/Motor.GoBilda5204(3);
+
+    static LIFTER = CTRL_HUB/Servo(0);
 
     /// Must be kept in even though we don't directly use it as Pedro uses it
     static PINPOINT = CTRL_HUB/I2C.GoBildaPinpoint(1);
@@ -88,25 +98,23 @@ impl ShootingInfo {
                 b1.botpose_mt2.average(&b2.botpose_mt2)
             };
 
-            if let Some(a) = a { // alliance side
+            if let Some(a) = a {
+                // alliance side
                 let hive = match a.pos.y {
                     34.0..=38.0 => HiveState::Down,
                     38.0..47.0 => HiveState::Trans,
                     47.0..=52.0 => HiveState::Up,
                     _ => HiveState::Unknown,
                 };
-                let shoot_pos = if hive == HiveState::Up {
-                    Some(a)
-                } else {
-                    None
-                };
+                let shoot_pos = if hive == HiveState::Up { Some(a) } else { None };
                 Self {
                     alliance,
                     hive,
                     shoot_pos,
                 }
             } else if let Some(b) = b {
-                let hive = match b.pos.y { // swap the order of up and down since this is the far side
+                let hive = match b.pos.y {
+                    // swap the order of up and down since this is the far side
                     34.0..=38.0 => HiveState::Up,
                     38.0..47.0 => HiveState::Trans,
                     47.0..=52.0 => HiveState::Down,
@@ -196,6 +204,8 @@ pub fn teleop(ftc: &ftc::FtcContext) {
     //spinner is the motor that sits under the tray and moves the pollen closer to the launcher
     let spinner = hardware.get(SPINNER);
 
+    let lifter = hardware.get(LIFTER);
+
     let imu = hardware.get(IMU);
 
     let limelight = hardware.get(LIMELIGHT).set_poll_rate(150).build();
@@ -247,6 +257,8 @@ pub fn teleop(ftc: &ftc::FtcContext) {
 
         limelight.update_robot_orientation(imu.angles().yaw(AngleUnit::Degree));
 
+        let info = alliance.map(|alliance| ShootingInfo::read(&limelight, alliance));
+
         let (mut forward, turn, mut strafe) = (
             -gamepad1.left_stick_y(),
             -gamepad1.left_stick_x(),
@@ -291,6 +303,11 @@ pub fn teleop(ftc: &ftc::FtcContext) {
 
         telemetry.add_data("Spinner", spinner_power);
         spinner.set_power(spinner_power);
+
+        let lift = gamepad1.x();
+        lifter.set_target_position(if lift { 1.0 } else { 0.0 });
+
+        telemetry.add_data("Lifting", if lift { "Yuh huh" } else { "Nuh uh" });
 
         telemetry.update();
     }

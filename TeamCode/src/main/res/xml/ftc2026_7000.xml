@@ -7,6 +7,7 @@
             <goBILDA5202SeriesMotor name="RIGHT_FRONT" port="1" />
             <goBILDA5202SeriesMotor name="LEFT_REAR" port="2" />
             <goBILDA5202SeriesMotor name="RIGHT_REAR" port="3" />
+            <Servo name="LIFTER" port="0" />
             <goBILDAPinpoint name="PINPOINT" port="0" bus="1" />
             <EthernetOverUsbConfiguration name="LIMELIGHT" port="0" ipAddress="172.29.0.1" />
         </LynxModule>
